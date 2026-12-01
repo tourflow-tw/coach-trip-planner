@@ -17,5 +17,6 @@ export function roads(rows,center){const r=new Map();for(const a of rows){const 
 export function planStartFor(settings,date,zone){const p=zone?(settings.planStarts?.[zone]||((settings.planStart?.zone||'main')===zone?settings.planStart:null)):settings.planStart;return p?.date===date?p:null}
 export function planningOrigin(settings,date,zone){const p=planStartFor(settings,date,zone);return p&&Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lng))?{...p,lat:Number(p.lat),lng:Number(p.lng)}:origin(settings)}
 
+export const zoneMatches=(a,zone)=>zone==='all'||routeZone(a)===zone;
 export const routeZone=a=>canonical(a.address||a.routeBuilding).includes('內湖區')?'neihu':'main';
-export const zoneLabel=z=>z==='neihu'?'內湖區':'市區（不含內湖）';
+export const zoneLabel=z=>z==='all'?'市區＋內湖（合併）':z==='neihu'?'內湖區':'市區（不含內湖）';
