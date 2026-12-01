@@ -1,4 +1,4 @@
-import {rating,intervals,today} from './core.js?v=1.31';
+import {zoneMatches,rating,intervals,today} from './core.js?v=1.31';
 import {groups,origin,distance,road,groupKey,point,routeZone} from './geo.js?v=1.31';
 export function dueDate(a){if(a.next)return a.next;if(a.status==='尚未拜訪'||!(a.logs||[]).length)return'';const successful=a.logs.filter(l=>!['找不到','沒人在'].includes(l.outcome||l.status));if(!successful.length)return '';const latest=[...successful].sort((x,y)=>y.date.localeCompare(x.date))[0].date;const date=new Date(latest+'T12:00:00+08:00');date.setUTCDate(date.getUTCDate()+(intervals[rating(a)]||30));return date.toISOString().slice(0,10)}
 export function nextMonday(date=today()){const d=new Date(date+'T12:00:00Z'),days=(8-d.getUTCDay())%7||7;d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
@@ -18,7 +18,7 @@ export function continuationScore(previous,cursor,next){const length=distance(cu
 export function passByCost(start,end,p){const scale=Math.cos(start.lat*Math.PI/180),dx=(end.lng-start.lng)*scale,dy=end.lat-start.lat,px=(p.lng-start.lng)*scale,py=p.lat-start.lat,length2=dx*dx+dy*dy,progress=length2?(px*dx+py*dy)/length2:0,clamped=Math.max(0,Math.min(1,progress)),nearest={lat:start.lat+clamped*(end.lat-start.lat),lng:start.lng+clamped*(end.lng-start.lng)};return{progress,offset:distance(p,nearest),extra:distance(start,p)+distance(p,end)-distance(start,end)}}
 export function buildPlan(rows,settings,{selectedRoad='',limit=20,date=today(),start='',zone='main'}={}){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('目標家數請填 1 至 200');
- const office=origin(settings),canStart=a=>routeZone(a)===zone&&!a.routeExcluded&&!isPassed(a,date)&&!(a.logs||[]).some(l=>l.date===date),firstBuilding=start?groups(rows.filter(canStart),office).find(g=>g.key===start&&g.point):null;
+ const office=origin(settings),canStart=a=>zoneMatches(a,zone)&&!a.routeExcluded&&!isPassed(a,date)&&!(a.logs||[]).some(l=>l.date===date),firstBuilding=start?groups(rows.filter(canStart),office).find(g=>g.key===start&&g.point):null;
  if(start&&!firstBuilding)throw Error('這棟不在本區、已 pass 或沒有可排程的旅行社，請重新選擇');
  const startKey=firstBuilding?.key||'',center=firstBuilding?{...firstBuilding.point,address:firstBuilding.address}:office;
  const available=rows.filter(a=>canStart(a)&&(groupKey(a)===startKey||eligible(a,date))),candidates=groups(available,center).filter(g=>g.point).map(g=>({...g,rows:groups(rows.filter(a=>canStart(a)&&groupKey(a)===g.key),center)[0].rows}));
@@ -33,7 +33,7 @@ export function buildPlan(rows,settings,{selectedRoad='',limit=20,date=today(),s
  const primaryRoute=orderedGroups(primary,center,primaryEntry?.key||'');
  const primaryKeys=new Set(primaryRoute.map(g=>g.key));
  for(const g of primaryRoute){if(count>=limit)break;connect(g,primaryKeys)}
- const roadAnchor=selectedRoad?groups(rows.filter(a=>routeZone(a)===zone&&road(a)===selectedRoad),office).find(g=>g.point):null;
+ const roadAnchor=selectedRoad?groups(rows.filter(a=>zoneMatches(a,zone)&&road(a)===selectedRoad),office).find(g=>g.point):null;
  const anchor=chosen[0]?.point||roadAnchor?.point||center;
  let remaining=candidates.filter(g=>!chosenKeys.has(g.key));
  while(count<limit&&remaining.length){const cursor=chosen.at(-1)?.point||anchor,previous=chosen.length>1?chosen[Math.max(0,chosen.length-3)].point:null;
