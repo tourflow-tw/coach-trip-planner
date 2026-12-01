@@ -1,4 +1,4 @@
-import {initAddToday} from './modules/add-today.js?v=1.31';
+import {initAddToday} from './modules/add-today.js?v=1.32';
 import {initDayClose} from './modules/day-close.js?v=1.31';
 import {initConflictResolution} from './modules/conflict-resolution.js?v=1.31';
 import {initDailyRecords,renderDailyRecords} from './modules/daily-records.js?v=1.31';
