@@ -1,4 +1,4 @@
-import {groupKey,routeZone,floor,point,origin,groups,road} from './geo.js?v=1.31';
+import {zoneMatches,groupKey,routeZone,floor,point,origin,groups,road} from './geo.js?v=1.31';
 import {isPassed,buildPlan,orderedGroups} from './routing.js?v=1.31';
 
 // Insert manual additions directly after already handled visits and before pending
@@ -13,7 +13,7 @@ export function appendToday(rows,id,mode,date){
  if(!candidates.length)throw Error('所選旅行社今日已排入或已拜訪，請選擇其他同業');
  const scheduled=rows.filter(a=>a.planDate===date).sort((a,b)=>(Number(a.planOrder)||0)-(Number(b.planOrder)||0));
  const handled=a=>(a.logs||[]).some(l=>l.date===date);
- const samePending=scheduled.findIndex(a=>routeZone(a)===zone&&groupKey(a)===same&&!handled(a));
+ const samePending=scheduled.findIndex(a=>zoneMatches(a,zone)&&groupKey(a)===same&&!handled(a));
  // If the building already has pending doors, join that stop. Otherwise place
  // the new door at the boundary between completed and uncompleted visits.
  const lastHandled=scheduled.reduce((i,a,n)=>handled(a)?n:i,-1);
@@ -29,7 +29,7 @@ export function appendToday(rows,id,mode,date){
 // corridor caps. A missing map coordinate must not erase an unvisited agency.
 function buildNeverVisitedPlan(rows,settings,{zone,limit,selectedRoad,date}){
  if(!Number.isInteger(limit)||limit<1||limit>200)throw Error('目標家數請填 1 至 200');
- const candidates=rows.filter(a=>routeZone(a)===zone&&!a.routeExcluded&&!isPassed(a,date)&&a.planDate!==date&&!(a.logs||[]).length);
+ const candidates=rows.filter(a=>zoneMatches(a,zone)&&!a.routeExcluded&&!isPassed(a,date)&&a.planDate!==date&&!(a.logs||[]).length);
  const allGroups=groups(candidates,origin(settings));
  const preferred=selectedRoad?allGroups.filter(g=>g.rows.some(a=>road(a)===selectedRoad)):[];
  const remaining=allGroups.filter(g=>!preferred.includes(g));
@@ -41,9 +41,9 @@ function buildNeverVisitedPlan(rows,settings,{zone,limit,selectedRoad,date}){
 
 // Continue after the last scheduled door; keep all original orders and completed visits.
 export function appendSmartToday(rows,settings,{zone='main',limit=20,selectedRoad='',date,neverVisited=false}={}){
- if(!['main','neihu'].includes(zone))throw Error('請選擇拜訪區域');
+ if(!['main','neihu','all'].includes(zone))throw Error('請選擇拜訪區域');
  const available=rows.filter(a=>a.planDate!==date&&!(a.logs||[]).some(l=>l.date===date)&&(!neverVisited||!(a.logs||[]).length));
- const tail=rows.filter(a=>a.planDate===date&&routeZone(a)===zone&&!a.routeExcluded&&!isPassed(a,date)&&(!neverVisited||(a.logs||[]).some(l=>l.date===date))).sort((a,b)=>(Number(b.planOrder)||0)-(Number(a.planOrder)||0)).find(a=>point(a));
+ const tail=rows.filter(a=>a.planDate===date&&zoneMatches(a,zone)&&!a.routeExcluded&&!isPassed(a,date)&&(!neverVisited||(a.logs||[]).some(l=>l.date===date))).sort((a,b)=>(Number(b.planOrder)||0)-(Number(a.planOrder)||0)).find(a=>point(a));
  const center=tail?{...point(tail),address:tail.address}:origin(settings);
  const plan=neverVisited?buildNeverVisitedPlan(available,settings,{zone,limit,selectedRoad,date}):buildPlan(available,{...settings,origin:center},{zone,limit,selectedRoad,date});
  if(!plan.ids.length)throw Error(neverVisited?'本區沒有符合條件、歷史完全沒跑過的旅行社':'本區沒有可追加的到期或尚未拜訪同業，請調整區域／路名，或使用手動追加');
